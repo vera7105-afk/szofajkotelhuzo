@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kötélhúzó Játék MVP</title>
+    <style>
+        :root {
+            --blue-team: #1a8cff;
+            --blue-dark: #004080;
+            --blue-bg: rgba(0, 102, 204, 0.15);
+            --red-team: #ff3333;
+            --red-dark: #800000;
+            --red-bg: rgba(204, 0, 0, 0.15);
+            --bg-color: #1a1a2e;
+            --header-bg: #16213e;
+            --text-color: #ffffff;
+        }
+
+        body { 
+            margin: 0; 
+            padding: 0; 
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            height: 100vh; 
+            display: flex; 
+            flex-direction: column; 
+            background-color: var(--bg-color); 
+            color: var(--text-color); 
+            overflow: hidden; 
+            user-select: none;
+        }
+
+        /* --- Felső rész: Kötélhúzás --- */
+        .header { 
+            height: 30%; 
+            background-color: var(--header-bg); 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            position: relative; 
+            border-bottom: 5px solid #0f3460; 
+            box-shadow: 0 5px 25px rgba(0,0,0,0.6); 
+            z-index: 10; 
+        }
+        
+        .rope-container { 
+            width: 70%; 
+            height: 20px; 
+            background-color: #2a2a2a; 
+            border-radius: 10px; 
+            position: relative; 
+            box-shadow: inset 0 5px 10px rgba(0,0,0,0.8);
+            margin-top: 40px;
+        }
+        
+        .rope { 
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+            background: repeating-linear-gradient(
+                -45deg,
+                #d2a679,
+                #d2a679 10px,
+                #b37700 10px,
+                #b37700 20px
+            ); 
+            border-radius: 10px; 
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.6), 0 5px 10px rgba(0,0,0,0.4); 
+        }
+        
+        .center-line { 
+            position: absolute; 
+            top: -50px; 
+            left: 50%; 
+            width: 4px; 
+            height: 120px; 
+            background-color: #ffcc00; 
+            transform: translateX(-50%); 
+            z-index: 2; 
+            box-shadow: 0 0 15px #ffcc00; 
+        }
+        
+        .knot { 
+            position: absolute; 
+            top: -25px; 
+            left: 50%; 
+            width: 30px; 
+            height: 70px; 
+            background-color: #ff3333; 
+            transform: translateX(-50%); 
+            transition: left 0.4s cubic-bezier(0.25, 0.8, 0.25, 1); 
+            border-radius: 5px; 
+            border: 3px solid #fff; 
+            box-shadow: 0 0 15px rgba(255,51,51,0.8); 
+            z-index: 3; 
+        }
+
+        /* --- Dinamikus Karakterek --- */
+        .character {
+            position: absolute;
+            top: -80px;
+            width: 80px;
+            height: 100px;
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            z-index: 5;
+        }
+        
+        .char-blue {
+            left: -40px;
+            transform-origin: bottom center;
+        }
+        
+        .char-red {
+            right: -40px;
+            transform: scaleX(-1);
+            transform-origin: bottom center;
+        }
+
+        /* --- Alsó rész: Játéktér --- */
+        .play-area { 
+            display: flex; 
+            height: 70%; 
+        }
+        
+        .team-panel { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            padding: 20px; 
+            box-sizing: border-box; 
+        }
+        
+        .team-blue { 
+            background-color: var(--blue-bg); 
+            border-right: 2px dashed var(--blue-dark); 
+        }
+        
+        .team-red { 
+            background-color: var(--red-bg); 
+        }
+
+        .team-title { 
+            flex: 0 0 auto;
+            text-align: center; 
+            font-size: 4vh; 
+            margin: 0 0 10px 0; 
+            text-transform: uppercase; 
+            font-weight: 900;
+        }
+        
+        .team-blue .team-title { color: var(--blue-team); text-shadow: 0 0 10px rgba(26,140,255,0.5); }
+        .team-red .team-title { color: var(--red-team); text-shadow: 0 0 10px rgba(255,51,51,0.5); }
+
+        .display-container {
+            flex: 0 0 auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 10px 20px;
+            margin-bottom: 15px;
+            border: 2px solid rgba(255,255,255,0.1);
+            transition: all 0.3s;
+        }
+        
+        .question-text { 
+            font-size: 5vh; 
+            font-weight: bold; 
+            color: #ffd700;
+        }
+
+        /* --- Answers Grid --- */
+        .answers-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 10px;
+            flex: 1 1 0;
+            min-height: 0;
+        }
+        
+        .answer-btn {
+            background-color: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.2);
+            color: white;
+            font-size: 3vh;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+            margin: 0;
+            padding: 5px;
+            text-align: center;
+        }
+        
+        .answer-btn:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+        
+        .team-blue .answer-btn:hover { background-color: rgba(26,140,255,0.3); }
+        .team-red .answer-btn:hover { background-color: rgba(255,51,51,0.3); }
+
+        /* --- Feedback animációk --- */
+        .wrong-feedback { 
+            animation: shake 0.5s; 
+            background-color: rgba(255, 0, 0, 0.3) !important;
+            border-color: #ff3333 !important;
+        }
+        
+        .correct-feedback {
+            background-color: rgba(0, 255, 0, 0.3) !important;
+            border-color: #33ff33 !important;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.5) !important;
+        }
+
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+            100% { transform: translateX(0); }
+        }
+
+        /* --- Overlay --- */
+        .overlay { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: rgba(0,0,0,0.85); 
+            backdrop-filter: blur(5px);
+            z-index: 200; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+        }
+        
+        .hidden { display: none !important; }
+        
+        .winner-text { 
+            font-size: 6em; 
+            font-weight: 900; 
+            margin-bottom: 40px; 
+            text-transform: uppercase; 
+            text-align: center;
+        }
+        
+        .restart-btn { 
+            padding: 20px 50px; 
+            font-size: 2.5em; 
+            background: linear-gradient(to bottom, #4CAF50, #45a049); 
+            color: white; 
+            border: none; 
+            border-radius: 15px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            box-shadow: 0 8px 0 #2e6c31;
+        }
+        
+        .restart-btn:active {
+            transform: translateY(8px);
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Kötélhúzás Animáció -->
+    <div class="header">
+        <div class="rope-container">
+            <div class="rope"></div>
+            <div class="center-line"></div>
+            <div class="knot" id="knot"></div>
+            
+            <!-- Kék Karakter (SVG) -->
+            <svg class="character char-blue" id="char-blue" viewBox="0 0 100 100">
+                <circle cx="50" cy="20" r="15" fill="var(--blue-team)" />
+                <line x1="50" y1="35" x2="50" y2="70" stroke="var(--blue-team)" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="45" x2="80" y2="55" stroke="var(--blue-team)" stroke-width="8" stroke-linecap="round"/> <!-- Kar a kötélen -->
+                <line x1="50" y1="70" x2="30" y2="100" stroke="var(--blue-team)" stroke-width="8" stroke-linecap="round"/> <!-- Bal láb -->
+                <line x1="50" y1="70" x2="70" y2="100" stroke="var(--blue-team)" stroke-width="8" stroke-linecap="round"/> <!-- Jobb láb -->
+            </svg>
+
+            <!-- Piros Karakter (SVG) -->
+            <svg class="character char-red" id="char-red" viewBox="0 0 100 100">
+                <circle cx="50" cy="20" r="15" fill="var(--red-team)" />
+                <line x1="50" y1="35" x2="50" y2="70" stroke="var(--red-team)" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="45" x2="80" y2="55" stroke="var(--red-team)" stroke-width="8" stroke-linecap="round"/> <!-- Kar a kötélen -->
+                <line x1="50" y1="70" x2="30" y2="100" stroke="var(--red-team)" stroke-width="8" stroke-linecap="round"/> <!-- Bal láb -->
+                <line x1="50" y1="70" x2="70" y2="100" stroke="var(--red-team)" stroke-width="8" stroke-linecap="round"/> <!-- Jobb láb -->
+            </svg>
+        </div>
+    </div>
+
+    <!-- Játéktér -->
+    <div class="play-area">
+        
+        <!-- Kék Csapat -->
+        <div class="team-panel team-blue">
+            <div class="team-title">Kék Csapat</div>
+            <div class="display-container" id="container-blue">
+                <div class="question-text" id="question-blue">...</div>
+            </div>
+            <div class="answers-grid" id="answers-blue">
+                <!-- Javascript generálja -->
+            </div>
+        </div>
+
+        <!-- Piros Csapat -->
+        <div class="team-panel team-red">
+            <div class="team-title">Piros Csapat</div>
+            <div class="display-container" id="container-red">
+                <div class="question-text" id="question-red">...</div>
+            </div>
+            <div class="answers-grid" id="answers-red">
+                <!-- Javascript generálja -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Győzelem képernyő -->
+    <div class="overlay hidden" id="overlay">
+        <div class="winner-text" id="winner-text">A CSAPAT NYERT!</div>
+        <button class="restart-btn" onclick="restartGame()">Új Játék</button>
+    </div>
+
+    <script>
+        // Játék állapota
+        let score = 0; // -10 = Kék nyer, +10 = Piros nyer
+        const MAX_SCORE = 10;
+        let isGameOver = false;
+
+        let state = {
+            blue: { question: null },
+            red: { question: null }
+        };
+
+        const wordBank = {
+            "Ige": ["olvasnátok", "megírták", "menjenek", "játszottál", "főznél", "nevettess", "elutazom", "adnánk", "tanuljatok", "láthattuk", "kérdeznék", "vigyétek", "gondolkodott", "hallgatnám", "énekeljetek", "dolgozunk", "mehetnék", "nézzünk", "szeretnél", "hoztam", "írjunk", "ígérnétek", "fuss", "látták", "várnám", "vittek", "nyissátok ki", "megtudhatnánk", "mosolyogsz", "készültek"],
+            "Főnév": ["méltányosság", "várakozás", "alumínium", "vadvirágcsokor", "Duna-Tisza köze", "állhatatosság", "népesség", "kísérletezés", "Kölcsey Ferenc", "oxigén", "ifjúság", "következetesség", "Vénusz", "pajzsmirigy", "kivitelezés", "cement", "Magyar Tudományos Akadémia", "nemzetség", "felelősségvállalás", "Himalája", "eltökéltség", "porcelán", "papság", "megvalósítás", "Budapest", "együttműködés", "kénsav", "fenyves", "Toldi", "szabadságharc"],
+            "Melléknév": ["páratlan", "legkorszerűbb", "élesebb", "megbízhatatlan", "legszorgalmasabb", "átlátszó", "kesernyés", "legvékonyabb", "hatékonyabb", "érthetetlen", "leghatalmasabb", "gyorsabb", "szabálytalan", "legidősebb", "frissebb", "tapintatos", "legsötétebb", "pontosabb", "példátlan", "legszélesebb", "lassabb", "rendíthetetlen", "legtisztább", "erősebb", "különleges", "leghosszabb", "melegebb", "fenséges", "legmagasabb", "gazdagabb"],
+            "Számnév": ["tizenkettő", "néhány", "háromnegyed", "nyolcadik", "számos", "kilencvenkilenc", "egyhatod", "századik", "sok", "több", "kevesebb", "másfél", "kevés", "ezer", "tizedik", "egyvalamennyi", "tizenöt", "harmadik", "rengeteg", "száz", "kilenctized", "első", "számtalan", "húsz", "ötöd", "millió", "kevéske", "hetedik", "néhányad"],
+            "Névmás": ["tőlem", "hozzám", "veletek", "senkivel", "ez", "mi?", "valaki", "magam", "tiétek", "egymásról", "milyen?", "bárki", "náluk", "érted", "ugyanaz", "egymásnak", "semmi", "belőle", "mindenki", "valamilyen", "egymás", "rólatok", "olyan", "mennyi?", "némelyik", "bennetek", "akárki", "hozzájuk", "magatok"],
+            "Névelő": ["a", "az", "egy"],
+            "Főnévi igenév": ["látnom", "várnod", "ülni", "adnunk", "mennetek", "tudniuk", "innom", "enned", "vinnie", "jönnünk", "tennetek", "hinniük", "kérni", "felelned", "örülni", "főznünk", "néznetek", "érteniük", "aludnom", "mosakodnod", "feküdnie", "öltözni", "játszani", "dolgozniuk", "választanom", "segítened", "készülnie", "tanulni", "keresnetek", "szeretniük"],
+            "Melléknévi igenév": ["csillogó (víz)", "megírt (lecke)", "megoldandó (feladat)", "morajló (víz)", "elfelejtett (játék)", "kijavítandó (feladat)", "szunnyadó (világ)", "elhalasztott (lehetőség)", "tanulandó (vers)", "hullámzó (folyó)", "felfedezett (táj)", "megvitatandó (téma)", "lüktető (ér)", "elrejtett (ajándék)", "teljesítendő (feladat)", "szervező (csapat)", "kiszáradt (patak)", "átalakítandó (mondat)", "várakozó (utas)", "összetört (váza)", "megválaszolandó (kérdés)", "kísérletező (tanár)", "meghívott (vendég)", "pótolandó (mondat)", "kanyargó (folyó)", "elsüllyedt (hajó)", "végrehajtandó (feladat)", "ragyogó (napsütés)", "kiválasztott (lány)", "tisztázandó (kérdés)"],
+            "Határozói igenév": ["sietve", "megérkezvén", "nevetve", "elindulva", "tudva", "befejezvén", "félve", "összezárva", "meglátván", "keresve", "készülve", "megtudván", "kiáltva", "elfáradva", "átnyújtván", "reménykedve", "összegyűlve", "felébredvén", "bízva", "elrejtőzve", "megismerve", "megfontolván", "küzdve", "elmerülve", "megígérvén", "leülve", "kétkedve", "megállapodva", "felismerve", "elvégezvén"]
+        };
+
+        const categories = Object.keys(wordBank);
+
+        let wordDeck = [];
+
+        function initDeck() {
+            wordDeck = [];
+            for (let cat of categories) {
+                for (let word of wordBank[cat]) {
+                    wordDeck.push({ text: word, category: cat });
+                }
+            }
+            // Fisher-Yates keverés a paklin
+            for (let i = wordDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [wordDeck[i], wordDeck[j]] = [wordDeck[j], wordDeck[i]];
+            }
+        }
+
+        function generateGrammarQuestion() {
+            if (wordDeck.length === 0) {
+                initDeck();
+            }
+            
+            // Húzzunk egy szót a pakliból
+            const currentItem = wordDeck.pop();
+            const correctCategory = currentItem.category;
+            const selectedWord = currentItem.text;
+
+            // Válassz 3 további helytelen kategóriát
+            let options = [correctCategory];
+            let remainingCategories = categories.filter(c => c !== correctCategory);
+            
+            // Fisher-Yates keverés a maradék kategóriákon
+            for (let i = remainingCategories.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [remainingCategories[i], remainingCategories[j]] = [remainingCategories[j], remainingCategories[i]];
+            }
+            
+            // Hozzáadjuk az első 3-at
+            options = options.concat(remainingCategories.slice(0, 3));
+            
+            // Opciók összekeverése
+            for (let i = options.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [options[i], options[j]] = [options[j], options[i]];
+            }
+
+            return {
+                text: selectedWord,
+                options: options,
+                correct: correctCategory
+            };
+        }
+
+        function loadQuestion(team) {
+            const q = generateGrammarQuestion();
+            state[team].question = q;
+            document.getElementById(`question-${team}`).textContent = q.text;
+            
+            const grid = document.getElementById(`answers-${team}`);
+            grid.innerHTML = ''; // Töröljük az előző gombokat
+            
+            q.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'answer-btn';
+                btn.textContent = opt;
+                btn.onclick = () => handleAnswer(team, opt);
+                grid.appendChild(btn);
+            });
+            
+            grid.style.pointerEvents = 'auto';
+            grid.style.opacity = '1';
+        }
+
+        function handleAnswer(team, selectedOpt) {
+            if (isGameOver) return;
+            
+            const teamState = state[team];
+            const container = document.getElementById(`container-${team}`);
+            const grid = document.getElementById(`answers-${team}`);
+
+            if (selectedOpt === teamState.question.correct) {
+                // Helyes válasz
+                container.classList.add('correct-feedback');
+                setTimeout(() => container.classList.remove('correct-feedback'), 300);
+                
+                score += (team === 'blue') ? -1 : 1;
+                updateVisuals();
+                
+                grid.style.pointerEvents = 'none';
+                
+                if (Math.abs(score) >= MAX_SCORE) {
+                    endGame(team === 'blue' ? 'Kék' : 'Piros');
+                } else {
+                    setTimeout(() => loadQuestion(team), 500);
+                }
+            } else {
+                // Hibás válasz
+                container.classList.add('wrong-feedback');
+                grid.style.pointerEvents = 'none';
+                grid.style.opacity = '0.5';
+                
+                setTimeout(() => {
+                    container.classList.remove('wrong-feedback');
+                    grid.style.pointerEvents = 'auto';
+                    grid.style.opacity = '1';
+                }, 1500);
+            }
+        }
+
+        function updateVisuals() {
+            const knot = document.getElementById('knot');
+            const charBlue = document.getElementById('char-blue');
+            const charRed = document.getElementById('char-red');
+            
+            // Százalék számítása: score -10 (Kék max) -> +10 (Piros max)
+            const percentage = 50 + (score * (50 / MAX_SCORE));
+            knot.style.left = `${percentage}%`;
+
+            // Látványosabb elmozdulás és dőlés a figuráknak:
+            // 1 pont = 15px csúszás és 5 fok dőlés
+            const offset = score * 15; 
+            const angle = score * 5; 
+
+            // Kék figura: ha nyer (score < 0), akkor balra megy (-offset) és hátra dől (-angle)
+            charBlue.style.transform = `translateX(${offset}px) rotate(${angle}deg)`;
+            
+            // Piros figura: mivel az ő alapállapota egy tükrözött SVG (scaleX(-1)), 
+            // a sorrendre figyelni kell. A translateX a globális tengelyen mozgat, ha a scaleX előtt van.
+            charRed.style.transform = `translateX(${offset}px) scaleX(-1) rotate(${-angle}deg)`;
+        }
+
+        function endGame(winnerName) {
+            isGameOver = true;
+            const overlay = document.getElementById('overlay');
+            const winnerText = document.getElementById('winner-text');
+            
+            winnerText.textContent = `${winnerName} csapat nyert! 🎉`;
+            winnerText.style.color = winnerName === 'Kék' ? 'var(--blue-team)' : 'var(--red-team)';
+            winnerText.style.textShadow = `0 0 30px ${winnerName === 'Kék' ? 'var(--blue-team)' : 'var(--red-team)'}`;
+            
+            overlay.classList.remove('hidden');
+        }
+
+        function restartGame() {
+            score = 0;
+            isGameOver = false;
+            updateVisuals();
+            document.getElementById('overlay').classList.add('hidden');
+            
+            initDeck();
+            loadQuestion('blue');
+            loadQuestion('red');
+        }
+
+        // Inicializálás
+        window.onload = () => {
+            initDeck();
+            loadQuestion('blue');
+            loadQuestion('red');
+        };
+    </script>
+</body>
+</html>
